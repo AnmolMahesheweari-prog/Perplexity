@@ -1,8 +1,9 @@
 const nodemailer = require("nodemailer");
 
 const transporter = nodemailer.createTransport({
-  service: "gamil",
+  service: "gmail",
   auth: {
+    type: "OAuth2",
     user: process.env.GOOGLE_USER,
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
@@ -10,24 +11,30 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-transporter
-  .verify()
-  .then(() => {
-    console.log("email, transporter ready");
-  })
-  .catch((err) => {
-    console.error(err);
-  });
+async function sendEmail({ to, subject, html, text }) {
+  try {
+    const verify = await transporter.verify();
+    console.log("Transporter verified:", verify);
 
-export async function sendEmail({ to, subject, html, text }) {
-  const mailOpation = {
-    from: process.env.GOOGLE_USER,
-    to,
-    subject,
-    html,
-    text,
-  };
+    const detail = await transporter.sendMail({
+      from: process.env.GOOGLE_USER,
+      to,
+      subject,
+      html,
+      text,
+    });
 
-  const detail = await transporter.sendEmail(mailOpation);
-  console.log("email send", detail);
+    console.log("Email accepted:", detail.accepted);
+    console.log("Email rejected:", detail.rejected);
+    console.log("Message ID:", detail.messageId);
+
+    return detail;
+  } catch (error) {
+    console.error("MAIL ERROR:", error.message);
+    console.error("ERROR CODE:", error.code);
+    console.error("ERROR RESPONSE:", error.response);
+    throw error;
+  }
 }
+
+module.exports = sendEmail;
