@@ -2,6 +2,7 @@ const userModel = require("../model/user.model");
 const bcrypt = require("bcryptjs");
 const sendEmail = require("../services/mail.service");
 const JWT = require("jsonwebtoken");
+
 const register = async (req, res) => {
   try {
     const { username, email, password } = req.body;
@@ -89,4 +90,74 @@ const emailVerify = async (req, res) => {
   res.send(html);
 };
 
-module.exports = { register, emailVerify };
+const login = async (req, res) => {
+  const { email, password } = req.body;
+
+  const user = await userModel.findOne({ email }).select("+password");
+
+  if (!user) {
+    return res.status(404).json({
+      msg: " user not found",
+      success: false,
+    });
+  }
+
+  const hash = await bcrypt.hash(password, 10);
+  const isValidPass = bcrypt.compare(hash, user.password);
+
+  if (!isValidPass) {
+    return res.status(409).json({
+      msg: "inValid Password",
+      success: false,
+    });
+  }
+
+  if (!user.isVerified) {
+    return res.status(409).json({
+      msg: " email is not Verified",
+      success: false,
+    });
+  }
+
+  const token = JWT.sign(
+    {
+      Id: user._id,
+    },
+    process.env.JWT_KEY,
+    {
+      expiresIn: "7d",
+    },
+  );
+
+  res.cookie("token", token);
+  res.status(201).json({
+    msg: "login successfully",
+    success: true,
+    user: {
+      id: user._id,
+      name: user.username,
+      email: user.email,
+    },
+  });
+};
+
+const getMe = async (req, res) => {
+  const userId = req.user.id;
+
+  const user = await userModel.findOne(userId);
+
+  if (!user) {
+    return res.status(404).json({
+      msg: "user not found",
+      success: false,
+    });
+  }
+
+  res.status(200).json({
+    msg: "user fetched successfully",
+    success: true,
+    user,
+  });
+};
+
+module.exports = { register, emailVerify, login, getMe };
